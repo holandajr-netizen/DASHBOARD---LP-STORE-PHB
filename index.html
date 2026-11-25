@@ -88,6 +88,17 @@
   .filtro .campo label{display:block;margin-bottom:4px}
   .filtro .spacer{min-width:0}
   .filtro .acoes{display:flex;gap:10px;align-items:flex-end}
+  .filtro .campo.busca{flex:2;min-width:220px}
+
+  /* abas Vendas / Estoque */
+  .secoes{display:flex;gap:4px;margin-bottom:14px;border-bottom:1px solid var(--line)}
+  .secoes button{border:none;background:none;border-radius:0;padding:0 16px;min-height:36px;
+                 color:var(--muted);font-size:13.5px;border-bottom:2px solid transparent;margin-bottom:-1px}
+  .secoes button:hover{color:var(--navy)}
+  .secoes button.on{color:var(--navy);border-bottom-color:var(--blue)}
+
+  .painel-body.mais{padding-top:0;text-align:center}
+  .painel-body.mais button{min-width:170px}
 
   .status{display:flex;align-items:center;gap:8px;font-size:12px;color:var(--muted);margin:0 0 16px 2px;min-height:18px}
   .status .dot{width:7px;height:7px;border-radius:50%;background:var(--muted2);flex:none}
@@ -126,6 +137,12 @@
   th.r,td.r{text-align:right}
   td.r{font-family:var(--mono);font-size:13px;font-variant-numeric:tabular-nums}
   td.total{font-weight:700;color:var(--blue)}
+  th.ord{cursor:pointer;user-select:none;white-space:nowrap}
+  th.ord:hover{color:var(--blue)}
+  th.ord:focus-visible{outline:2px solid var(--blue);outline-offset:-2px}
+  th.ord.on{color:var(--navy)}
+  tr.fraco td{color:var(--muted2)}
+  tr.fraco td.total{color:var(--muted2);font-weight:400}
   .vendor-cell{display:flex;align-items:center;gap:10px}
   .vendor-badge{width:26px;height:26px;background:var(--navy);color:#fff;font-family:var(--serif);font-weight:700;
                 font-size:13px;display:flex;align-items:center;justify-content:center;flex:none;border-radius:4px}
@@ -314,7 +331,7 @@
   <div class="wrap">
     <div class="toolbar">
       <div>
-        <div class="title">Vendas por Vendedor</div>
+        <div class="title" id="tituloAba">Vendas por Vendedor</div>
         <div class="hint">Dados enviados automaticamente pelo computador da loja</div>
       </div>
       <span class="spacer"></span>
@@ -325,6 +342,12 @@
       </div>
     </div>
 
+    <div class="secoes" id="secoes">
+      <button class="on" data-aba="vendas">Vendas</button>
+      <button data-aba="estoque">Estoque</button>
+    </div>
+
+    <div id="abaVendas">
     <div class="card filtros">
       <div class="abas" id="chips">
         <button data-periodo="hoje">Hoje</button>
@@ -382,6 +405,57 @@
     </div>
 
     <div class="actions"><span class="relogio" id="footerTs">—</span></div>
+    </div><!-- /abaVendas -->
+
+    <div id="abaEstoque" hidden>
+      <div class="card filtros">
+        <div class="filtro">
+          <div class="campo" id="filtroEmpresaEst" hidden>
+            <label class="lbl" for="selEmpresaEst">Loja</label>
+            <select id="selEmpresaEst"></select>
+          </div>
+          <div class="campo busca">
+            <label class="lbl" for="buscaEstoque">Produto</label>
+            <input type="search" id="buscaEstoque" placeholder="nome, código ou código de barras"
+                   autocomplete="off" enterkeyhint="search">
+          </div>
+          <div class="campo">
+            <label class="lbl" for="selSaldo">Mostrar</label>
+            <select id="selSaldo">
+              <option value="saldo">Com saldo</option>
+              <option value="todos">Todos</option>
+            </select>
+          </div>
+          <span class="spacer"></span>
+          <div class="acoes">
+            <button id="btnPdfEstoque">Exportar PDF</button>
+            <button class="primary" id="btnAtualizarEstoque">↻ Atualizar</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="status loading" id="statusEstoque"><span class="dot"></span><span id="statusMsgEstoque">Carregando estoque...</span></div>
+
+      <div class="kpis">
+        <div class="card kpi destaque"><div class="k">Valor do Estoque</div><div class="v" id="kpiEstValor">—</div></div>
+        <div class="card kpi"><div class="k">Itens em Estoque</div><div class="v" id="kpiEstItens">—</div></div>
+        <div class="card kpi"><div class="k">Produtos com Saldo</div><div class="v" id="kpiEstComSaldo">—</div></div>
+        <div class="card kpi"><div class="k">Produtos sem Saldo</div><div class="v" id="kpiEstSemSaldo">—</div></div>
+      </div>
+
+      <div class="card painel">
+        <div class="painel-head">
+          <div class="t">Produtos em estoque</div>
+          <div class="lbl" id="estResumoLinha">—</div>
+        </div>
+        <div id="estArea"><div class="empty">Carregando...</div></div>
+        <div class="painel-body mais" id="estMaisBox" hidden>
+          <button id="btnEstMais">Carregar mais</button>
+        </div>
+      </div>
+
+      <div class="actions"><span class="relogio" id="footerTsEstoque">—</span></div>
+    </div><!-- /abaEstoque -->
   </div>
 
   <footer class="botband">
@@ -419,28 +493,34 @@
   </div>
   <div class="rel-regra"></div>
 
-  <div class="rel-eyebrow">RELATÓRIO GERENCIAL · DESEMPENHO COMERCIAL</div>
-  <h1 class="rel-titulo">Vendas por Vendedor</h1>
-  <p class="rel-sub">Consolidação dos dados emitidos pelo Sistema Control (ARPA), com os totais do período e a distribuição por vendedor.</p>
+  <div class="rel-eyebrow" id="relEyebrow">RELATÓRIO GERENCIAL · DESEMPENHO COMERCIAL</div>
+  <h1 class="rel-titulo" id="relTitulo">Vendas por Vendedor</h1>
+  <p class="rel-sub" id="relSubtitulo">Consolidação dos dados emitidos pelo Sistema Control (ARPA), com os totais do período e a distribuição por vendedor.</p>
 
   <div class="rel-faixa">
-    <div><span>CLIENTE</span><b id="relCliente">—</b></div>
-    <div><span>PERÍODO</span><b id="relPeriodo">—</b></div>
+    <div><span id="relRotuloA">CLIENTE</span><b id="relCliente">—</b></div>
+    <div><span id="relRotuloB">PERÍODO</span><b id="relPeriodo">—</b></div>
     <div><span>FONTE</span><b>Sistema Control · ARPA</b></div>
     <div><span>SINCRONIZADO</span><b id="relSync">—</b></div>
   </div>
 
-  <h2 class="rel-h"><i>01</i>Resumo do período</h2>
+  <h2 class="rel-h" id="relH1"><i>01</i>Resumo do período</h2>
   <div class="rel-kpis" id="relKpis"></div>
 
-  <h2 class="rel-h"><i>02</i>Totais por competência</h2>
-  <div id="relMensal"></div>
+  <div id="relBloco2">
+    <h2 class="rel-h" id="relH2"><i>02</i>Totais por competência</h2>
+    <div id="relMensal"></div>
+  </div>
 
-  <h2 class="rel-h"><i>03</i>Venda por vendedor</h2>
-  <div id="relVendedor"></div>
+  <div id="relBloco3">
+    <h2 class="rel-h"><i>03</i>Venda por vendedor</h2>
+    <div id="relVendedor"></div>
+  </div>
 
-  <h2 class="rel-h"><i>04</i>Análise dos resultados</h2>
-  <ul class="rel-analise" id="relAnalise"></ul>
+  <div id="relBloco4">
+    <h2 class="rel-h"><i>04</i>Análise dos resultados</h2>
+    <ul class="rel-analise" id="relAnalise"></ul>
+  </div>
 
   <div class="rel-assin">
     <div class="rel-local" id="relLocal">—</div>
@@ -568,9 +648,13 @@ sb.auth.onAuthStateChange(ev => { if (ev === 'SIGNED_OUT') mostrarLogin(); });
 
 // ── Dashboard ──────────────────────────────────────────────────
 async function buscarEmpresas() {
-  const { data, error } = await sb.from('empresas').select('id, nome, ultima_sync').order('nome');
-  if (error) throw error;
-  return data;
+  // ultima_sync_estoque só existe depois do 4_estoque.sql; sem ela o resto continua funcionando
+  const { data, error } = await sb.from('empresas')
+    .select('id, nome, ultima_sync, ultima_sync_estoque').order('nome');
+  if (!error) return data;
+  const antigo = await sb.from('empresas').select('id, nome, ultima_sync').order('nome');
+  if (antigo.error) throw error;
+  return antigo.data;
 }
 
 async function abrirApp() {
@@ -594,13 +678,20 @@ async function abrirApp() {
     return;
   }
 
-  $('selEmpresa').innerHTML = empresas.map(e => `<option value="${e.id}">${esc(e.nome)}</option>`).join('');
+  const opcoes = empresas.map(e => `<option value="${e.id}">${esc(e.nome)}</option>`).join('');
+  $('selEmpresa').innerHTML = opcoes;
+  $('selEmpresaEst').innerHTML = opcoes;
   const salva = recuperar('empresa');
-  if (empresas.some(e => e.id === salva)) $('selEmpresa').value = salva;
+  if (empresas.some(e => e.id === salva)) {
+    $('selEmpresa').value = salva;
+    $('selEmpresaEst').value = salva;
+  }
   $('filtroEmpresa').hidden = empresas.length < 2;
+  $('filtroEmpresaEst').hidden = empresas.length < 2;
 
   if (!$('dtInicial').value) aplicarPeriodo('mes');
   carregar();
+  if (recuperar('aba') === 'estoque') trocarAba('estoque');
 }
 
 function empresaAtual() {
@@ -733,6 +824,144 @@ function renderTabela(dados) {
   $('tableArea').innerHTML = html;
 }
 
+// ── Aba de estoque ─────────────────────────────────────────────
+const EST_PAGINA = 200;          // produtos trazidos por vez
+let estOffset = 0, estLinhas = [], estSeq = 0, estBuscaTimer = null;
+let estOrdem = { campo: 'descricao', asc: true };   // clique no cabeçalho troca a ordem
+
+function ordenarEstoque(q) {
+  q = q.order(estOrdem.campo, { ascending: estOrdem.asc });
+  // desempate pelo código: sem ele, produtos de mesmo nome trocam de lugar entre as páginas
+  return estOrdem.campo === 'codigo' ? q : q.order('codigo', { ascending: true });
+}
+
+function setStatusEstoque(tipo, msg) {
+  $('statusEstoque').className = 'status ' + tipo;
+  $('statusMsgEstoque').textContent = msg;
+}
+
+function empresaEstoque() {
+  return empresas.find(e => e.id === $('selEmpresaEst').value) || empresas[0];
+}
+
+function consultaEstoque(empresa) {
+  const busca = $('buscaEstoque').value.trim();
+  let q = sb.from('estoque')
+            .select('codigo, descricao, unidade, codbarra, quantidade, preco_venda')
+            .eq('empresa_id', empresa.id);
+  if ($('selSaldo').value === 'saldo') q = q.gt('quantidade', 0);
+  if (busca) {
+    const porCodigo = /^\d+$/.test(busca);
+    q = porCodigo
+      ? q.or(`descricao.ilike.%${busca}%,codbarra.eq.${busca},codigo.eq.${busca}`)
+      : q.ilike('descricao', `%${busca}%`);
+  }
+  return ordenarEstoque(q).range(estOffset, estOffset + EST_PAGINA - 1);
+}
+
+async function carregarEstoque(continuar) {
+  if (!empresas.length) return;
+  const empresa = empresaEstoque();
+  const minha = ++estSeq;
+  if (!continuar) { estOffset = 0; estLinhas = []; }
+
+  $('btnAtualizarEstoque').disabled = true;
+  $('btnEstMais').disabled = true;
+  setStatusEstoque('loading', continuar ? 'Carregando mais produtos...' : 'Buscando produtos...');
+
+  try {
+    const busca = $('buscaEstoque').value.trim();
+    const pedidos = [consultaEstoque(empresa)];
+    if (!continuar) pedidos.push(sb.rpc('resumo_estoque', {
+      p_empresa: empresa.id, p_busca: busca || null,
+      p_so_com_saldo: $('selSaldo').value === 'saldo'
+    }));
+    const [lista, resumo] = await Promise.all(pedidos);
+    if (minha !== estSeq) return;
+    if (lista.error) throw lista.error;
+    if (resumo && resumo.error) throw resumo.error;
+
+    estLinhas = estLinhas.concat(lista.data);
+    estOffset += lista.data.length;
+    if (resumo) renderKpisEstoque(resumo.data[0] || {});
+
+    renderTabelaEstoque();
+    $('estMaisBox').hidden = lista.data.length < EST_PAGINA;
+    $('footerTsEstoque').textContent = 'Atualizado em ' + new Date().toLocaleString('pt-BR');
+
+    const atual = empresas.find(e => e.id === empresa.id) || empresa;
+    const quando = tempoDesde(atual.ultima_sync_estoque);
+    setStatusEstoque('ok', `${estLinhas.length} produto(s) na lista` +
+      (quando ? ` · estoque enviado ${quando}` : ' · estoque ainda não enviado'));
+  } catch (e) {
+    if (minha !== estSeq) return;
+    if (e.code === 'PGRST301' || /JWT/i.test(e.message || '')) { await sb.auth.signOut(); return; }
+    if (e.code === '42P01' || e.code === 'PGRST202' || /estoque/i.test(e.message || '') && /does not exist|not find/i.test(e.message || '')) {
+      setStatusEstoque('err', 'Rode o 4_estoque.sql no Supabase para liberar esta aba.');
+    } else {
+      setStatusEstoque('err', 'Erro ao buscar o estoque: ' + (e.message || 'sem conexão'));
+    }
+    $('estArea').innerHTML = '<div class="empty">Não foi possível carregar.</div>';
+  } finally {
+    if (minha === estSeq) { $('btnAtualizarEstoque').disabled = false; $('btnEstMais').disabled = false; }
+  }
+}
+
+function renderKpisEstoque(r) {
+  $('kpiEstValor').textContent    = fmt(r.valor_venda);
+  $('kpiEstItens').textContent    = Number(r.itens||0).toLocaleString('pt-BR',{maximumFractionDigits:0});
+  $('kpiEstComSaldo').textContent = r.com_saldo ?? '—';
+  $('kpiEstSemSaldo').textContent = r.sem_saldo ?? '—';
+  $('estResumoLinha').textContent = `${r.produtos ?? 0} produto(s) no filtro`;
+}
+
+function qtd(v) {
+  const n = Number(v||0);
+  return n.toLocaleString('pt-BR', {maximumFractionDigits: Number.isInteger(n) ? 0 : 3});
+}
+
+function renderTabelaEstoque() {
+  if (!estLinhas.length) {
+    $('estArea').innerHTML = '<div class="empty">Nenhum produto encontrado.</div>';
+    $('estMaisBox').hidden = true;
+    return;
+  }
+  const seta = c => estOrdem.campo === c ? (estOrdem.asc ? ' ▲' : ' ▼') : '';
+  const titulo = c => estOrdem.campo === c
+    ? (estOrdem.asc ? 'Clique para inverter a ordem' : 'Clique para voltar à ordem normal')
+    : 'Clique para ordenar por esta coluna';
+  let html = `<div class="table-scroll"><table><thead><tr>
+    <th class="r ord${estOrdem.campo === 'codigo' ? ' on' : ''}" data-ordem="codigo"
+        role="button" tabindex="0" title="${titulo('codigo')}">Cód.${seta('codigo')}</th>
+    <th class="ord${estOrdem.campo === 'descricao' ? ' on' : ''}" data-ordem="descricao"
+        role="button" tabindex="0" title="${titulo('descricao')}">Produto${seta('descricao')}</th>
+    <th>Un</th>
+    <th class="r">Qtd</th><th class="r">Preço unit.</th><th class="r">Total</th>
+  </tr></thead><tbody>`;
+  estLinhas.forEach(p => {
+    const zero = Number(p.quantidade) <= 0 ? ' class="fraco"' : '';
+    html += `<tr${zero}>
+      <td class="r">${p.codigo}</td>
+      <td>${esc(p.descricao || '—')}</td>
+      <td>${esc(p.unidade || '')}</td>
+      <td class="r">${qtd(p.quantidade)}</td>
+      <td class="r">${fmt(p.preco_venda)}</td>
+      <td class="r total">${fmt(Number(p.quantidade) * Number(p.preco_venda))}</td>
+    </tr>`;
+  });
+  html += '</tbody></table></div>';
+  $('estArea').innerHTML = html;
+}
+
+function trocarAba(nome) {
+  document.querySelectorAll('#secoes button').forEach(b => b.classList.toggle('on', b.dataset.aba === nome));
+  $('abaVendas').hidden  = nome !== 'vendas';
+  $('abaEstoque').hidden = nome !== 'estoque';
+  $('tituloAba').textContent = nome === 'vendas' ? 'Vendas por Vendedor' : 'Estoque de Produtos';
+  lembrar('aba', nome);
+  if (nome === 'estoque' && !estLinhas.length) carregarEstoque(false);
+}
+
 // ── Relatório em PDF ───────────────────────────────────────────
 const MESES = ['Janeiro','Fevereiro','Março','Abril','Maio','Junho',
                'Julho','Agosto','Setembro','Outubro','Novembro','Dezembro'];
@@ -852,6 +1081,109 @@ function relAnalise(vendedores, meses) {
   return itens.map(i => `<li>${i}</li>`).join('');
 }
 
+function prepararRelatorio(tipo) {
+  const vendas = tipo === 'vendas';
+  $('relEyebrow').textContent  = vendas
+    ? 'RELATÓRIO GERENCIAL · DESEMPENHO COMERCIAL'
+    : 'RELATÓRIO GERENCIAL · POSIÇÃO DE ESTOQUE';
+  $('relTitulo').textContent   = vendas ? 'Vendas por Vendedor' : 'Posição de Estoque';
+  $('relSubtitulo').textContent = vendas
+    ? 'Consolidação dos dados emitidos pelo Sistema Control (ARPA), com os totais do período e a distribuição por vendedor.'
+    : 'Saldo e preço de venda por produto, conforme o cadastro do Sistema Control (ARPA) na última sincronização.';
+  $('relRotuloA').textContent  = 'CLIENTE';
+  $('relRotuloB').textContent  = vendas ? 'PERÍODO' : 'FILTRO';
+  $('relH1').innerHTML         = `<i>01</i>${vendas ? 'Resumo do período' : 'Resumo do estoque'}`;
+  $('relH2').innerHTML         = `<i>02</i>${vendas ? 'Totais por competência' : 'Produtos em estoque'}`;
+  $('relBloco3').hidden = !vendas;
+  $('relBloco4').hidden = !vendas;
+}
+
+async function exportarPdfEstoque() {
+  const empresa = empresaEstoque();
+  if (!empresa) return;
+  const LIMITE = 2000;
+
+  $('btnPdfEstoque').disabled = true;
+  setStatusEstoque('loading', 'Montando o relatório...');
+  try {
+    const busca = $('buscaEstoque').value.trim();
+    const soSaldo = $('selSaldo').value === 'saldo';
+    let q = sb.from('estoque')
+              .select('codigo, descricao, unidade, quantidade, preco_venda')
+              .eq('empresa_id', empresa.id);
+    if (soSaldo) q = q.gt('quantidade', 0);
+    if (busca) {
+      const porCodigo = /^\d+$/.test(busca);
+      q = porCodigo
+        ? q.or(`descricao.ilike.%${busca}%,codbarra.eq.${busca},codigo.eq.${busca}`)
+        : q.ilike('descricao', `%${busca}%`);
+    }
+    const [lista, resumo] = await Promise.all([
+      ordenarEstoque(q).range(0, LIMITE - 1),
+      sb.rpc('resumo_estoque', { p_empresa: empresa.id, p_busca: busca || null, p_so_com_saldo: soSaldo }),
+    ]);
+    if (lista.error) throw lista.error;
+    if (resumo.error) throw resumo.error;
+
+    const linhas = lista.data;
+    if (!linhas.length) { setStatusEstoque('err','Não há produtos no filtro para gerar o relatório.'); return; }
+    const r = resumo.data[0] || {};
+    const agora = new Date();
+
+    prepararRelatorio('estoque');
+    $('relEmissao').textContent = 'EMITIDO EM ' + agora.toLocaleDateString('pt-BR');
+    $('relCliente').textContent = empresa.nome;
+    $('relPeriodo').textContent = (soSaldo ? 'Só com saldo' : 'Todos os produtos') + (busca ? ` · "${busca}"` : '');
+    $('relSync').textContent    = tempoDesde(empresa.ultima_sync_estoque) || 'sem envio';
+    $('relLocal').textContent   = `Floriano (PI), ${porExtenso(agora)}`;
+
+    $('relKpis').innerHTML = `
+      <div class="rel-kpi destaque"><div class="k">VALOR DO ESTOQUE</div><div class="v">R$ ${num(r.valor_venda)}</div>
+        <div class="n">a preço de venda</div></div>
+      <div class="rel-kpi"><div class="k">ITENS EM ESTOQUE</div><div class="v">${qtd(r.itens)}</div>
+        <div class="n">unidades somadas</div></div>
+      <div class="rel-kpi"><div class="k">PRODUTOS COM SALDO</div><div class="v">${r.com_saldo ?? 0}</div>
+        <div class="n">de ${r.produtos ?? 0} no filtro</div></div>
+      <div class="rel-kpi"><div class="k">PRODUTOS SEM SALDO</div><div class="v">${r.sem_saldo ?? 0}</div>
+        <div class="n">${r.negativos ? r.negativos + ' com saldo negativo' : 'nenhum saldo negativo'}</div></div>`;
+
+    let html = `<table><thead><tr>
+      <th class="r">Cód.</th><th>Produto</th><th>Un</th>
+      <th class="r">Qtd</th><th class="r">Preço unit.</th><th class="r">Total</th>
+    </tr></thead><tbody>`;
+    let somaTotal = 0;
+    linhas.forEach(p => {
+      const t = Number(p.quantidade) * Number(p.preco_venda);
+      somaTotal += t;
+      html += `<tr>
+        <td class="r">${p.codigo}</td>
+        <td>${esc(p.descricao || '—')}</td>
+        <td>${esc(p.unidade || '')}</td>
+        <td class="r">${qtd(p.quantidade)}</td>
+        <td class="r">${num(p.preco_venda)}</td>
+        <td class="r">${num(t)}</td>
+      </tr>`;
+    });
+    html += `<tr class="tot"><td></td><td>TOTAL</td><td></td>
+      <td class="r">${qtd(linhas.reduce((a,p)=>a+Number(p.quantidade||0),0))}</td>
+      <td class="r"></td><td class="r">${num(somaTotal)}</td></tr></tbody></table>`;
+    if (linhas.length >= LIMITE) {
+      html += `<div class="rel-nota">Lista limitada aos ${LIMITE} primeiros produtos. Use a busca para reduzir o filtro.</div>`;
+    } else {
+      html += `<div class="rel-nota">Valores a preço de venda, conforme o cadastro de produtos do Control.
+      O total não considera o preço de custo, que não está preenchido no cadastro.</div>`;
+    }
+    $('relMensal').innerHTML = html;
+
+    setStatusEstoque('ok','Relatório pronto — escolha "Salvar como PDF" na janela de impressão.');
+    setTimeout(() => window.print(), 150);
+  } catch (e) {
+    setStatusEstoque('err','Erro ao montar o relatório: ' + (e.message || 'sem conexão'));
+  } finally {
+    $('btnPdfEstoque').disabled = false;
+  }
+}
+
 async function exportarPdf() {
   const dtI = $('dtInicial').value, dtF = $('dtFinal').value;
   if (!dtI || !dtF) { setStatus('err','Selecione o período antes de exportar.'); return; }
@@ -879,6 +1211,7 @@ async function exportarPdf() {
     const notas   = soma(meses,'qtd_notas');
     const agora   = new Date();
 
+    prepararRelatorio('vendas');
     $('relEmissao').textContent = 'EMITIDO EM ' + agora.toLocaleDateString('pt-BR');
     $('relCliente').textContent = empresa.nome;
     $('relPeriodo').textContent = `${fmtDate(dtI)} a ${fmtDate(dtF)}`;
@@ -913,9 +1246,46 @@ async function exportarPdf() {
 }
 
 // ── Eventos ────────────────────────────────────────────────────
+$('secoes').addEventListener('click', ev => {
+  const b = ev.target.closest('button');
+  if (b) trocarAba(b.dataset.aba);
+});
 $('btnPdf').addEventListener('click', exportarPdf);
+$('btnPdfEstoque').addEventListener('click', exportarPdfEstoque);
 $('btnAtualizar').addEventListener('click', carregar);
-$('selEmpresa').addEventListener('change', () => { lembrar('empresa', $('selEmpresa').value); carregar(); });
+$('btnAtualizarEstoque').addEventListener('click', () => carregarEstoque(false));
+$('btnEstMais').addEventListener('click', () => carregarEstoque(true));
+$('selSaldo').addEventListener('change', () => carregarEstoque(false));
+function ordenarPor(campo) {
+  // mesma coluna inverte o sentido; coluna nova começa crescente
+  estOrdem = { campo, asc: estOrdem.campo === campo ? !estOrdem.asc : true };
+  carregarEstoque(false);
+}
+$('estArea').addEventListener('click', ev => {
+  const th = ev.target.closest('th.ord');
+  if (th) ordenarPor(th.dataset.ordem);
+});
+$('estArea').addEventListener('keydown', ev => {
+  if (ev.key !== 'Enter' && ev.key !== ' ') return;
+  const th = ev.target.closest('th.ord');
+  if (th) { ev.preventDefault(); ordenarPor(th.dataset.ordem); }
+});
+$('buscaEstoque').addEventListener('input', () => {
+  clearTimeout(estBuscaTimer);
+  estBuscaTimer = setTimeout(() => carregarEstoque(false), 400);
+});
+$('buscaEstoque').addEventListener('search', () => carregarEstoque(false));
+$('selEmpresaEst').addEventListener('change', () => {
+  lembrar('empresa', $('selEmpresaEst').value);
+  $('selEmpresa').value = $('selEmpresaEst').value;
+  carregarEstoque(false);
+});
+$('selEmpresa').addEventListener('change', () => {
+  lembrar('empresa', $('selEmpresa').value);
+  $('selEmpresaEst').value = $('selEmpresa').value;
+  estLinhas = [];
+  carregar();
+});
 ['dtInicial','dtFinal'].forEach(id => $(id).addEventListener('change', () => { marcarChip(null); carregar(); }));
 $('chips').addEventListener('click', ev => {
   const chip = ev.target.closest('button');
@@ -925,11 +1295,16 @@ $('chips').addEventListener('click', ev => {
 });
 
 // Mantém atualizado com a tela aberta e ao voltar para o app no celular
+function atualizarAbaAtiva() {
+  if ($('app').hidden) return;
+  if ($('abaEstoque').hidden) carregar();
+  else carregarEstoque(false);
+}
 setInterval(() => {
-  if (!$('app').hidden && document.visibilityState === 'visible') carregar();
+  if (document.visibilityState === 'visible') atualizarAbaAtiva();
 }, ATUALIZAR_A_CADA_MS);
 document.addEventListener('visibilitychange', () => {
-  if (document.visibilityState === 'visible' && !$('app').hidden && Date.now() - ultimaCarga > 60000) carregar();
+  if (document.visibilityState === 'visible' && !$('app').hidden && Date.now() - ultimaCarga > 60000) atualizarAbaAtiva();
 });
 
 // ── Início ─────────────────────────────────────────────────────
