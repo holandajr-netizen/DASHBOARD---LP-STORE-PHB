@@ -11,6 +11,7 @@
 <title>Dashboard de Vendas — PROGRESSO</title>
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40'><rect width='40' height='40' fill='%230D2438'/><text x='20' y='29' font-family='Georgia,serif' font-size='24' font-weight='700' fill='white' text-anchor='middle'>P</text></svg>">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="https://cdn.jsdelivr.net/npm/jspdf@2.5.2/dist/jspdf.umd.min.js"></script>
 <style>
   /* Padrão visual PROGRESSO (mesmo do Módulo Hotelaria) */
   :root{
@@ -229,6 +230,20 @@
   }
 
   /* ===== RELATÓRIO EM PDF (só aparece na impressão) ===== */
+  /* barra de envio do PDF */
+  #envioPdf{position:fixed;left:0;right:0;bottom:0;z-index:40;background:var(--navy);
+            box-shadow:0 -4px 18px rgba(13,36,56,.28)}
+  .envio-in{max-width:var(--maxw);margin:0 auto;padding:12px var(--padx);
+            display:flex;align-items:center;gap:10px}
+  .envio-txt{flex:1;min-width:0;color:#fff;font-size:13px;line-height:1.3}
+  .envio-txt span{display:block;font-family:var(--mono);font-size:11px;color:#9fb4c7;
+                  overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  #envioPdf button{min-height:38px}
+  #envioPdf button:not(.primary){background:transparent;color:#9fb4c7;border-color:#2a4a66}
+  #envioPdf .primary{background:var(--blue);border-color:var(--blue)}
+  @media(max-width:640px){ .envio-in{flex-wrap:wrap} .envio-txt{flex-basis:100%}
+                           #envioPdf button{flex:1} }
+
   /* ===== RELATÓRIO (aparência; só aparece na impressão ou na janela própria) ===== */
   #relatorio{
     -webkit-print-color-adjust:exact;print-color-adjust:exact;
@@ -573,6 +588,15 @@
       </div>
     </div>
   </footer>
+</div>
+
+<!-- barra que aparece quando o iPhone pede um toque para abrir o compartilhamento -->
+<div id="envioPdf" hidden>
+  <div class="envio-in">
+    <div class="envio-txt">Relatório pronto<span id="envioPdfNome"></span></div>
+    <button class="primary" id="btnEnviarPdf">Enviar relatório</button>
+    <button id="btnBaixarPdf">Baixar</button>
+  </div>
 </div>
 
 <!-- ===== RELATÓRIO (montado na hora e enviado para a impressão) ===== -->
@@ -1416,6 +1440,417 @@ const REL_TEXTOS = {
   },
 };
 
+// ── Geração do PDF ─────────────────────────────────────────────
+// O relatório é desenhado direto num arquivo PDF, sem passar pela impressão do
+// sistema. No iPhone isso abre a folha de compartilhamento (WhatsApp, Salvar em
+// Arquivos); no computador o arquivo é baixado.
+
+const PDF_COR = {
+  navy:[13,36,56], navy2:[23,52,83], blue:[51,125,177], muted:[107,119,135],
+  muted2:[152,162,173], linha:[223,228,234], fundo:[238,241,244], claro:[232,240,247],
+  branco:[255,255,255],
+};
+const PDF_MARGEM = 12, PDF_LARGURA = 210, PDF_ALTURA = 297;
+const PDF_UTIL = PDF_LARGURA - PDF_MARGEM * 2;
+
+function pdfDisponivel() {
+  return typeof window.jspdf !== 'undefined' && window.jspdf && window.jspdf.jsPDF;
+}
+
+function construirPdf(spec) {
+  const { jsPDF } = window.jspdf;
+  const d = new jsPDF({ unit: 'mm', format: 'a4', compress: true });
+  let y = PDF_MARGEM;
+
+  const cor = (c, fn) => { d[fn](c[0], c[1], c[2]); };
+  const preencher = c => cor(c, 'setFillColor');
+  const texto     = c => cor(c, 'setTextColor');
+  const traco     = c => cor(c, 'setDrawColor');
+  const fonte = (familia, estilo, tamanho) => { d.setFont(familia, estilo); d.setFontSize(tamanho); };
+  const espacado = (txt, x, yy, esp) => {
+    // jsPDF não tem letter-spacing: desenha caractere a caractere
+    let cx = x;
+    for (const ch of String(txt)) { d.text(ch, cx, yy); cx += d.getTextWidth(ch) + esp; }
+    return cx - x - esp;
+  };
+  const larguraEspacada = (txt, esp) =>
+    [...String(txt)].reduce((a, ch) => a + d.getTextWidth(ch) + esp, 0) - esp;
+
+  function novaPagina() { d.addPage(); y = PDF_MARGEM; }
+  function garantir(altura) { if (y + altura > PDF_ALTURA - 20) novaPagina(); }
+
+  // ── cabeçalho da marca ──
+  function cabecalho() {
+    preencher(PDF_COR.navy);
+    d.rect(PDF_MARGEM, y, 10, 10, 'F');
+    texto(PDF_COR.branco); fonte('times', 'bold', 17);
+    d.text('P', PDF_MARGEM + 5, y + 7.4, { align: 'center' });
+
+    texto(PDF_COR.navy); fonte('times', 'bold', 15);
+    d.text('PROGRESSO', PDF_MARGEM + 13, y + 4.2);
+    texto(PDF_COR.blue); fonte('helvetica', 'bold', 5.6);
+    espacado('SOLUÇÕES EMPRESARIAIS', PDF_MARGEM + 13.3, y + 7.2, 0.5);
+    texto(PDF_COR.muted2); fonte('helvetica', 'normal', 5);
+    espacado('GESTÃO · CONSULTORIA · SISTEMAS', PDF_MARGEM + 13.3, y + 9.8, 0.42);
+
+    const dir = PDF_LARGURA - PDF_MARGEM;
+    texto(PDF_COR.muted); fonte('helvetica', 'bold', 6);
+    espacado('RELATÓRIO GERENCIAL', dir - larguraEspacada('RELATÓRIO GERENCIAL', 0.5), y + 2.6, 0.5);
+    texto(PDF_COR.muted2); fonte('courier', 'normal', 6);
+    d.text(spec.emissao, dir, y + 5.8, { align: 'right' });
+    d.text('CNPJ 37.370.609/0001-62', dir, y + 8.6, { align: 'right' });
+
+    y += 13;
+    preencher(PDF_COR.navy); d.rect(PDF_MARGEM, y, PDF_UTIL, 0.7, 'F');
+    y += 5.5;
+  }
+
+  // ── título ──
+  function titulo() {
+    texto(PDF_COR.blue); fonte('helvetica', 'bold', 6);
+    espacado(spec.eyebrow, PDF_MARGEM, y, 0.55);
+    y += 6.5;
+    texto(PDF_COR.navy); fonte('times', 'bold', 21);
+    d.text(spec.titulo, PDF_MARGEM, y);
+    y += 5;
+    texto(PDF_COR.muted); fonte('helvetica', 'normal', 8.4);
+    const linhas = d.splitTextToSize(spec.subtitulo, PDF_UTIL);
+    d.text(linhas, PDF_MARGEM, y);
+    y += linhas.length * 3.9 + 3.5;
+  }
+
+  // ── faixa azul-marinho com os dados do filtro ──
+  function faixa() {
+    const alt = 14;
+    preencher(PDF_COR.navy); d.rect(PDF_MARGEM, y, PDF_UTIL, alt, 'F');
+    const col = PDF_UTIL / spec.faixa.length;
+    spec.faixa.forEach((f, i) => {
+      const x = PDF_MARGEM + i * col + 4;
+      texto([159,180,199]); fonte('helvetica', 'normal', 5.4);
+      espacado(f.rotulo, x, y + 4.8, 0.45);
+      // encolhe a fonte até o valor caber; se ainda não couber, usa duas linhas
+      texto(PDF_COR.branco);
+      const disp = col - 6, valor = String(f.valor);
+      let tam = 8;
+      while (tam > 6) { fonte('helvetica', 'bold', tam);
+        if (d.getTextWidth(valor) <= disp) break; tam -= 0.4; }
+      fonte('helvetica', 'bold', tam);
+      if (d.getTextWidth(valor) <= disp) {
+        d.text(valor, x, y + 9.4);
+      } else {
+        fonte('helvetica', 'bold', 6.4);
+        d.text(d.splitTextToSize(valor, disp).slice(0, 2), x, y + 8.4);
+      }
+    });
+    y += alt + 6;
+  }
+
+  // ── cartões de indicadores ──
+  function kpis() {
+    if (!spec.kpis || !spec.kpis.length) return;
+    const n = spec.kpis.length, gap = 2.5;
+    const larg = (PDF_UTIL - gap * (n - 1)) / n, alt = 17;
+    garantir(alt + 4);
+    spec.kpis.forEach((k, i) => {
+      const x = PDF_MARGEM + i * (larg + gap);
+      preencher(k.destaque ? PDF_COR.navy : PDF_COR.fundo);
+      d.rect(x, y, larg, alt, 'F');
+      texto(k.destaque ? [159,180,199] : PDF_COR.muted); fonte('helvetica', 'bold', 5.2);
+      espacado(k.k, x + 3, y + 4.5, 0.4);
+      texto(k.destaque ? PDF_COR.branco : PDF_COR.navy); fonte('times', 'bold', 12);
+      d.text(d.splitTextToSize(String(k.v), larg - 5)[0], x + 3, y + 10.4);
+      if (k.n) {
+        texto(k.destaque ? [159,180,199] : PDF_COR.muted2); fonte('helvetica', 'normal', 5.6);
+        d.text(d.splitTextToSize(String(k.n), larg - 5)[0], x + 3, y + 14.2);
+      }
+    });
+    y += alt + 7;
+  }
+
+  // ── título de seção ──
+  function secao(numero, nome) {
+    garantir(16);
+    texto(PDF_COR.blue); fonte('courier', 'normal', 7.5);
+    d.text(numero, PDF_MARGEM, y);
+    texto(PDF_COR.navy); fonte('times', 'bold', 12);
+    d.text(nome, PDF_MARGEM + 7, y);
+    y += 2.2;
+    traco(PDF_COR.linha); d.setLineWidth(0.2);
+    d.line(PDF_MARGEM, y, PDF_LARGURA - PDF_MARGEM, y);
+    y += 5;
+  }
+
+  // ── tabela ──
+  function tabela(t) {
+    const cols = t.colunas;
+    const total = cols.reduce((a, c) => a + c.peso, 0);
+    const larguras = cols.map(c => PDF_UTIL * c.peso / total);
+    const xs = []; let acc = PDF_MARGEM;
+    larguras.forEach(w => { xs.push(acc); acc += w; });
+    const altCab = 7, altLin = 6;
+
+    const cabTabela = () => {
+      preencher(PDF_COR.navy); d.rect(PDF_MARGEM, y, PDF_UTIL, altCab, 'F');
+      texto(PDF_COR.branco); fonte('helvetica', 'bold', 5.8);
+      cols.forEach((c, i) => {
+        const txt = String(c.titulo).toUpperCase();
+        if (c.dir) d.text(txt, xs[i] + larguras[i] - 2.5, y + 4.6, { align: 'right' });
+        else espacado(txt, xs[i] + 2.5, y + 4.6, 0.35);
+      });
+      y += altCab;
+    };
+
+    garantir(altCab + altLin * 2);
+    cabTabela();
+
+    t.linhas.forEach(linha => {
+      if (y + altLin > PDF_ALTURA - 20) { novaPagina(); cabTabela(); }
+      texto(PDF_COR.navy); fonte('helvetica', 'normal', 7.6);
+      cols.forEach((c, i) => {
+        const valor = linha[i] == null ? '' : String(linha[i]);
+        if (c.mono) fonte('courier', 'normal', 7.2);
+        else fonte('helvetica', 'normal', 7.6);
+        const max = larguras[i] - 5;
+        const txt = d.splitTextToSize(valor, max)[0] || '';
+        if (c.dir) d.text(txt, xs[i] + larguras[i] - 2.5, y + 4.1, { align: 'right' });
+        else d.text(txt, xs[i] + 2.5, y + 4.1);
+      });
+      traco(PDF_COR.linha); d.setLineWidth(0.1);
+      d.line(PDF_MARGEM, y + altLin, PDF_LARGURA - PDF_MARGEM, y + altLin);
+      y += altLin;
+    });
+
+    if (t.total) {
+      if (y + altLin + 1 > PDF_ALTURA - 20) { novaPagina(); cabTabela(); }
+      preencher(PDF_COR.fundo); d.rect(PDF_MARGEM, y, PDF_UTIL, altLin + 0.5, 'F');
+      traco(PDF_COR.navy); d.setLineWidth(0.45);
+      d.line(PDF_MARGEM, y, PDF_LARGURA - PDF_MARGEM, y);
+      texto(PDF_COR.navy);
+      cols.forEach((c, i) => {
+        const valor = t.total[i] == null ? '' : String(t.total[i]);
+        fonte(c.mono ? 'courier' : 'helvetica', 'bold', c.mono ? 7.2 : 7.6);
+        if (c.dir) d.text(valor, xs[i] + larguras[i] - 2.5, y + 4.3, { align: 'right' });
+        else d.text(valor, xs[i] + 2.5, y + 4.3);
+      });
+      y += altLin + 2;
+    }
+
+    if (t.nota) {
+      texto(PDF_COR.muted); fonte('helvetica', 'italic', 6.6);
+      const linhas = d.splitTextToSize(t.nota, PDF_UTIL);
+      garantir(linhas.length * 3);
+      d.text(linhas, PDF_MARGEM, y + 3);
+      y += linhas.length * 3 + 2;
+    }
+    y += 5;
+  }
+
+  // ── lista de tópicos ──
+  function lista(itens) {
+    itens.forEach(item => {
+      const linhas = d.splitTextToSize(item, PDF_UTIL - 5);
+      garantir(linhas.length * 3.6 + 2);
+      preencher(PDF_COR.blue); d.rect(PDF_MARGEM, y - 1.6, 1.6, 1.6, 'F');
+      texto(PDF_COR.navy); fonte('helvetica', 'normal', 8.2);
+      d.text(linhas, PDF_MARGEM + 4, y);
+      y += linhas.length * 3.6 + 2.6;
+    });
+    y += 3;
+  }
+
+  // ── assinatura e rodapé ──
+  function fecho() {
+    garantir(26);
+    y += 8;
+    texto(PDF_COR.muted); fonte('helvetica', 'normal', 8);
+    d.text(spec.assinatura.local, PDF_MARGEM, y + 8);
+    const dir = PDF_LARGURA - PDF_MARGEM, larg = 62;
+    traco(PDF_COR.navy); d.setLineWidth(0.25);
+    d.line(dir - larg, y + 2, dir, y + 2);
+    texto(PDF_COR.navy); fonte('helvetica', 'bold', 8.2);
+    d.text(spec.assinatura.nome, dir - larg / 2, y + 5.6, { align: 'center' });
+    texto(PDF_COR.muted2); fonte('helvetica', 'normal', 5.8);
+    d.text('PROGRESSO SOLUÇÕES EMPRESARIAIS LTDA', dir - larg / 2, y + 8.6, { align: 'center' });
+    y += 14;
+  }
+
+  function rodapeTodasPaginas() {
+    const n = d.getNumberOfPages();
+    for (let i = 1; i <= n; i++) {
+      d.setPage(i);
+      const yy = PDF_ALTURA - 13;
+      traco(PDF_COR.linha); d.setLineWidth(0.2);
+      d.line(PDF_MARGEM, yy, PDF_LARGURA - PDF_MARGEM, yy);
+      texto(PDF_COR.navy); fonte('helvetica', 'bold', 6.4);
+      d.text('PROGRESSO SOLUÇÕES EMPRESARIAIS LTDA', PDF_MARGEM, yy + 3.6);
+      texto(PDF_COR.muted); fonte('courier', 'normal', 6);
+      d.text('CNPJ 37.370.609/0001-62 · (89) 9467-5973', PDF_MARGEM, yy + 6.8);
+      texto(PDF_COR.muted2); fonte('helvetica', 'normal', 6);
+      d.text(spec.rodape, PDF_LARGURA - PDF_MARGEM, yy + 3.6, { align: 'right' });
+      d.text(`PÁG. ${String(i).padStart(2, '0')} DE ${String(n).padStart(2, '0')}`,
+             PDF_LARGURA - PDF_MARGEM, yy + 6.8, { align: 'right' });
+    }
+  }
+
+  cabecalho(); titulo(); faixa(); 
+  if (spec.kpis && spec.kpis.length) { secao('01', spec.tituloKpis); kpis(); }
+  (spec.secoes || []).forEach(sec => {
+    secao(sec.numero, sec.titulo);
+    if (sec.tabela) tabela(sec.tabela);
+    if (sec.itens)  lista(sec.itens);
+  });
+  fecho();
+  rodapeTodasPaginas();
+  return d.output('blob');
+}
+
+// ── Tabelas de cada relatório, no formato que o gerador espera ──
+
+function pdfTabelaMensal(meses) {
+  const liquido = soma(meses, 'total_liquido');
+  return {
+    colunas: [
+      {titulo:'Competência', peso:20}, {titulo:'À vista', peso:15, dir:true, mono:true},
+      {titulo:'A prazo', peso:14, dir:true, mono:true}, {titulo:'Desconto', peso:14, dir:true, mono:true},
+      {titulo:'Cancelados', peso:15, dir:true, mono:true}, {titulo:'Total', peso:15, dir:true, mono:true},
+      {titulo:'Part.', peso:10, dir:true, mono:true},
+    ],
+    linhas: meses.map(m => [rotuloMes(m.mes), num(m.total_vista), num(m.total_prazo),
+      num(m.total_desconto), num(m.total_cancelado), num(m.total_liquido), pct(m.total_liquido, liquido)]),
+    total: ['TOTAL', num(soma(meses,'total_vista')), num(soma(meses,'total_prazo')),
+      num(soma(meses,'total_desconto')), num(soma(meses,'total_cancelado')), num(liquido), '100,0%'],
+    nota: 'À vista + a prazo = Total, já líquido dos descontos e sem as notas canceladas. '
+        + 'As colunas Desconto e Cancelados são informativas.',
+  };
+}
+
+function pdfTabelaVendedor(vendedores, meses, porMes) {
+  const total = soma(vendedores, 'total');
+  const umMes = meses.length < 2;
+  const mapa = {};
+  porMes.forEach(r => { mapa[r.vendedor_codigo + '|' + r.mes] = Number(r.total); });
+  const colunas = [{titulo:'Vendedor', peso:24}];
+  if (!umMes) meses.forEach(m => colunas.push({titulo: rotuloMes(m.mes, true), peso:14, dir:true, mono:true}));
+  colunas.push({titulo:'Notas', peso:10, dir:true, mono:true},
+               {titulo:'Total', peso:16, dir:true, mono:true},
+               {titulo:'Part.', peso:10, dir:true, mono:true});
+  const linhas = vendedores.map(v => {
+    const l = [v.vendedor_nome || 'SEM VENDEDOR'];
+    if (!umMes) meses.forEach(m => {
+      const val = mapa[v.vendedor_codigo + '|' + m.mes];
+      l.push(val ? num(val) : '—');
+    });
+    l.push(String(v.qtd_notas), num(v.total), pct(v.total, total));
+    return l;
+  });
+  const tot = ['TOTAL'];
+  if (!umMes) meses.forEach(m => tot.push(num(m.total_liquido)));
+  tot.push(String(soma(vendedores,'qtd_notas')), num(total), '100,0%');
+  return { colunas, linhas, total: tot };
+}
+
+function pdfTabelaEstoque(linhas, limite) {
+  let somaTotal = 0;
+  const corpo = linhas.map(p => {
+    const t = Number(p.quantidade) * Number(p.preco_venda);
+    somaTotal += t;
+    return [String(p.codigo), p.descricao || '—', p.unidade || '',
+            qtd(p.quantidade), num(p.preco_venda), num(t)];
+  });
+  return {
+    colunas: [{titulo:'Cód.', peso:9, dir:true, mono:true}, {titulo:'Produto', peso:42},
+      {titulo:'Un', peso:7}, {titulo:'Qtd', peso:11, dir:true, mono:true},
+      {titulo:'Preço unit.', peso:15, dir:true, mono:true}, {titulo:'Total', peso:16, dir:true, mono:true}],
+    linhas: corpo,
+    total: ['', 'TOTAL', '', qtd(linhas.reduce((a,p)=>a+Number(p.quantidade||0),0)), '', num(somaTotal)],
+    nota: linhas.length >= limite
+      ? `Lista limitada aos ${limite} primeiros produtos. Use a busca para reduzir o filtro.`
+      : 'Valores a preço de venda, conforme o cadastro de produtos do Control. '
+      + 'O total não considera o preço de custo, que não está preenchido no cadastro.',
+  };
+}
+
+function pdfTabelaCaixa(linhas, totalAb, totalFe, totalCa, dif) {
+  return {
+    colunas: [{titulo:'Espécie', peso:28},
+      {titulo:'Informado · abertura', peso:18, dir:true, mono:true},
+      {titulo:'Informado · fechamento', peso:19, dir:true, mono:true},
+      {titulo:'Apurado pelo sistema', peso:19, dir:true, mono:true},
+      {titulo:'Diferença', peso:16, dir:true, mono:true}],
+    linhas: linhas.map(l => {
+      const d = Number(l.calculado) - Number(l.informado_fechamento);
+      return [l.especie, num(l.informado_abertura), num(l.informado_fechamento),
+              num(l.calculado), Math.abs(d) < 0.005 ? '—' : num(d)];
+    }),
+    total: ['TOTAL', num(totalAb), num(totalFe), num(totalCa),
+            Math.abs(dif) < 0.005 ? '—' : num(dif)],
+    nota: 'Informado é o valor digitado pelo operador na abertura e na contagem do fechamento; '
+        + 'apurado é o que o sistema calculou a partir dos lançamentos. '
+        + 'Diferença positiva indica falta no caixa e negativa indica sobra.',
+  };
+}
+
+// Entrega o arquivo: no iPhone abre a folha de compartilhamento; nos demais, baixa.
+async function compartilharArquivo(arquivo, nomeArquivo) {
+  await navigator.share({ files: [arquivo], title: nomeArquivo });
+}
+
+async function entregarPdf(blob, nomeArquivo) {
+  const arquivo = new File([blob], nomeArquivo, { type: 'application/pdf' });
+  if (navigator.canShare && navigator.canShare({ files: [arquivo] })) {
+    try {
+      await compartilharArquivo(arquivo, nomeArquivo);
+      esconderBotaoEnvio();
+      return 'compartilhado';
+    } catch (e) {
+      if (e && e.name === 'AbortError') { esconderBotaoEnvio(); return 'cancelado'; }
+      // o iPhone só abre a folha de compartilhamento a partir de um toque, e a busca
+      // dos dados consumiu o toque original: deixamos um botão para o usuário tocar
+      mostrarBotaoEnvio(arquivo, nomeArquivo);
+      return 'aguardando';
+    }
+  }
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url; a.download = nomeArquivo; a.rel = 'noopener';
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 30000);
+  return 'baixado';
+}
+
+function mensagemEntrega(resultado) {
+  return resultado === 'compartilhado' ? 'Relatório gerado e enviado para o compartilhamento.'
+       : resultado === 'cancelado'     ? 'Compartilhamento cancelado — o relatório continua pronto.'
+       : resultado === 'aguardando'    ? 'Relatório pronto — toque em "Enviar relatório" para escolher o destino.'
+       : 'Relatório gerado — confira os arquivos baixados.';
+}
+
+function esconderBotaoEnvio() { $('envioPdf').hidden = true; }
+
+function mostrarBotaoEnvio(arquivo, nomeArquivo) {
+  const caixa = $('envioPdf');
+  $('envioPdfNome').textContent = nomeArquivo;
+  caixa.hidden = false;
+  $('btnEnviarPdf').onclick = async () => {
+    try { await compartilharArquivo(arquivo, nomeArquivo); esconderBotaoEnvio(); }
+    catch (e) { if (e && e.name === 'AbortError') esconderBotaoEnvio(); }
+  };
+  $('btnBaixarPdf').onclick = () => {
+    const url = URL.createObjectURL(arquivo);
+    const a = document.createElement('a');
+    a.href = url; a.download = nomeArquivo; a.rel = 'noopener';
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 30000);
+    esconderBotaoEnvio();
+  };
+}
+
+function nomeArquivoPdf(base, empresa) {
+  const limpo = t => String(t).normalize('NFD').replace(/[̀-ͯ]/g, '')
+                      .replace(/[^A-Za-z0-9]+/g, '-').replace(/^-|-$/g, '');
+  return `${limpo(base)}-${limpo(empresa)}-${iso(new Date())}.pdf`;
+}
+
 // Quando o dashboard é aberto pelo navegador, a janela de impressão abre direto —
 // é o caminho mais curto e o que sempre funcionou. Já quando ele foi adicionado à tela
 // inicial e roda como aplicativo, o iPhone não abre a janela de impressão de dentro do
@@ -1561,12 +1996,35 @@ async function exportarPdfCaixa() {
     falta no caixa e negativa indica sobra.</div>`;
     $('relMensal').innerHTML = html;
 
+    if (pdfDisponivel()) {
+      const blob = construirPdf({
+        emissao: 'EMITIDO EM ' + agora.toLocaleDateString('pt-BR'),
+        eyebrow: REL_TEXTOS.caixa.eyebrow, titulo: REL_TEXTOS.caixa.titulo,
+        subtitulo: REL_TEXTOS.caixa.sub, rodape: REL_TEXTOS.caixa.rodape,
+        faixa: [{rotulo:'CLIENTE', valor: empresa.nome},
+                {rotulo:'CAIXA', valor: `Nº ${s.sessao} · ${nomeOperador(s)}`},
+                {rotulo:'FONTE', valor:'Sistema Control · ARPA'},
+                {rotulo:'SINCRONIZADO', valor: tempoDesde(empresa.ultima_sync_caixa) || 'sem envio'}],
+        tituloKpis: 'Resumo do caixa',
+        kpis: [
+          {k:'ABERTURA', v:'R$ ' + num(totalAb), n:`${fmtDate(s.abertura_data)} ${hhmm(s.abertura_hora)}`},
+          {k:'ENTRADAS', v:'R$ ' + num(s.entradas), n:'lançamentos de entrada'},
+          {k:'SAÍDAS', v:'R$ ' + num(s.saidas), n:'sangrias e pagamentos'},
+          {k:'RESULTADO', v:'R$ ' + num(totalCa), destaque:true, n:'apurado · ' + difTexto},
+        ],
+        secoes: [{numero:'02', titulo:'Conferência por espécie',
+                  tabela: pdfTabelaCaixa(linhas, totalAb, totalFe, totalCa, dif)}],
+        assinatura: {local: `Floriano (PI), ${porExtenso(agora)}`, nome:'Antônio Junior (Junior Holanda)'},
+      });
+      const res = await entregarPdf(blob, nomeArquivoPdf(`fechamento-caixa-${s.sessao}`, empresa.nome));
+      setStatusCaixa('ok', mensagemEntrega(res));
+      if (aba && !aba.closed) aba.close();
+      return;
+    }
     const emAba = entregarRelatorio(aba, `Fechamento de caixa ${s.sessao} — ${empresa.nome}`);
-    setStatusCaixa(emAba ? 'ok' : (APP_INSTALADO ? 'err' : 'ok'),
+    setStatusCaixa(emAba ? 'ok' : 'err',
       emAba ? 'Relatório aberto em outra aba — toque em "Salvar como PDF".'
-      : APP_INSTALADO
-        ? 'O aplicativo bloqueou a aba do relatório. Abra o dashboard pelo navegador para salvar em PDF.'
-        : 'Relatório pronto — escolha "Salvar como PDF" na janela de impressão.');
+            : 'Não foi possível gerar o PDF. Verifique a conexão e tente de novo.');
   } catch (e) {
     if (aba && !aba.closed) aba.close();
     setStatusCaixa('err','Erro ao montar o relatório: ' + (e.message || 'sem conexão'));
@@ -1656,12 +2114,35 @@ async function exportarPdfEstoque() {
     }
     $('relMensal').innerHTML = html;
 
+    if (pdfDisponivel()) {
+      const blob = construirPdf({
+        emissao: 'EMITIDO EM ' + agora.toLocaleDateString('pt-BR'),
+        eyebrow: REL_TEXTOS.estoque.eyebrow, titulo: REL_TEXTOS.estoque.titulo,
+        subtitulo: REL_TEXTOS.estoque.sub, rodape: REL_TEXTOS.estoque.rodape,
+        faixa: [{rotulo:'CLIENTE', valor: empresa.nome},
+                {rotulo:'FILTRO', valor: (soSaldo ? 'Só com saldo' : 'Todos') + (busca ? ` · "${busca}"` : '')},
+                {rotulo:'FONTE', valor:'Sistema Control · ARPA'},
+                {rotulo:'SINCRONIZADO', valor: tempoDesde(empresa.ultima_sync_estoque) || 'sem envio'}],
+        tituloKpis: 'Resumo do estoque',
+        kpis: [
+          {k:'VALOR DO ESTOQUE', v:'R$ ' + num(r.valor_venda), n:'a preço de venda', destaque:true},
+          {k:'ITENS EM ESTOQUE', v: qtd(r.itens), n:'unidades somadas'},
+          {k:'PRODUTOS COM SALDO', v: String(r.com_saldo ?? 0), n:`de ${r.produtos ?? 0} no filtro`},
+          {k:'PRODUTOS SEM SALDO', v: String(r.sem_saldo ?? 0),
+           n: r.negativos ? r.negativos + ' com saldo negativo' : 'nenhum saldo negativo'},
+        ],
+        secoes: [{numero:'02', titulo:'Produtos em estoque', tabela: pdfTabelaEstoque(linhas, LIMITE)}],
+        assinatura: {local: `Floriano (PI), ${porExtenso(agora)}`, nome:'Antônio Junior (Junior Holanda)'},
+      });
+      const res = await entregarPdf(blob, nomeArquivoPdf('posicao-de-estoque', empresa.nome));
+      setStatusEstoque('ok', mensagemEntrega(res));
+      if (aba && !aba.closed) aba.close();
+      return;
+    }
     const emAba = entregarRelatorio(aba, `Posição de estoque — ${empresa.nome}`);
-    setStatusEstoque(emAba ? 'ok' : (APP_INSTALADO ? 'err' : 'ok'),
+    setStatusEstoque(emAba ? 'ok' : 'err',
       emAba ? 'Relatório aberto em outra aba — toque em "Salvar como PDF".'
-      : APP_INSTALADO
-        ? 'O aplicativo bloqueou a aba do relatório. Abra o dashboard pelo navegador para salvar em PDF.'
-        : 'Relatório pronto — escolha "Salvar como PDF" na janela de impressão.');
+            : 'Não foi possível gerar o PDF. Verifique a conexão e tente de novo.');
   } catch (e) {
     if (aba && !aba.closed) aba.close();
     setStatusEstoque('err','Erro ao montar o relatório: ' + (e.message || 'sem conexão'));
@@ -1722,12 +2203,41 @@ async function exportarPdf() {
     $('relVendedor').innerHTML  = relTabelaVendedor(vendedores, meses, rvm.data);
     $('relAnalise').innerHTML   = relAnalise(vendedores, meses);
 
+    if (pdfDisponivel()) {
+      const periodo = `${fmtDate(dtI)} a ${fmtDate(dtF)}`;
+      const blob = construirPdf({
+        emissao: 'EMITIDO EM ' + agora.toLocaleDateString('pt-BR'),
+        eyebrow: REL_TEXTOS.vendas.eyebrow, titulo: REL_TEXTOS.vendas.titulo,
+        subtitulo: REL_TEXTOS.vendas.sub, rodape: REL_TEXTOS.vendas.rodape,
+        faixa: [{rotulo:'CLIENTE', valor: empresa.nome}, {rotulo:'PERÍODO', valor: periodo},
+                {rotulo:'FONTE', valor:'Sistema Control · ARPA'},
+                {rotulo:'SINCRONIZADO', valor: tempoDesde(empresa.ultima_sync) || 'sem envio'}],
+        tituloKpis: 'Resumo do período',
+        kpis: [
+          {k:'TOTAL EMITIDO', v:'R$ ' + num(bruto), n:`${notas} nota(s) no período`},
+          {k:'DESCONTOS', v:'R$ ' + num(desc), n:`${pct(desc, liquido)} da venda líquida`},
+          {k:'CANCELAMENTOS', v:'R$ ' + num(canc), n:`${pct(canc, bruto)} do total emitido`},
+          {k:'VENDA LÍQUIDA', v:'R$ ' + num(liquido), destaque:true,
+           n:`ticket médio R$ ${num(notas ? liquido/notas : 0)}`},
+        ],
+        secoes: [
+          {numero:'02', titulo:'Totais por competência', tabela: pdfTabelaMensal(meses)},
+          {numero:'03', titulo:'Venda por vendedor', tabela: pdfTabelaVendedor(vendedores, meses, rvm.data)},
+          {numero:'04', titulo:'Análise dos resultados',
+           itens: relAnalise(vendedores, meses).replace(/<\/li>/g,'\n').replace(/<[^>]+>/g,'')
+                  .split('\n').map(t=>t.trim()).filter(Boolean)},
+        ],
+        assinatura: {local: `Floriano (PI), ${porExtenso(agora)}`, nome:'Antônio Junior (Junior Holanda)'},
+      });
+      const r = await entregarPdf(blob, nomeArquivoPdf('vendas-por-vendedor', empresa.nome));
+      setStatus('ok', mensagemEntrega(r));
+      if (aba && !aba.closed) aba.close();
+      return;
+    }
     const emAba = entregarRelatorio(aba, `Vendas por vendedor — ${empresa.nome}`);
-    setStatus(emAba ? 'ok' : (APP_INSTALADO ? 'err' : 'ok'),
+    setStatus(emAba ? 'ok' : 'err',
       emAba ? 'Relatório aberto em outra aba — toque em "Salvar como PDF".'
-      : APP_INSTALADO
-        ? 'O aplicativo bloqueou a aba do relatório. Abra o dashboard pelo navegador para salvar em PDF.'
-        : 'Relatório pronto — escolha "Salvar como PDF" na janela de impressão.');
+            : 'Não foi possível gerar o PDF. Verifique a conexão e tente de novo.');
   } catch (e) {
     if (aba && !aba.closed) aba.close();
     if (e.code === 'PGRST202' || /function .*(resumo_mensal|vendas_por_vendedor_mes)/i.test(e.message || '')) {
