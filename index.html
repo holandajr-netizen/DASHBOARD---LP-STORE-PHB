@@ -89,6 +89,7 @@
   .filtro .spacer{min-width:0}
   .filtro .acoes{display:flex;gap:10px;align-items:flex-end}
   .filtro .campo.busca{flex:2;min-width:220px}
+  .filtro .campo.operador{min-width:180px}
 
   /* abas Vendas / Estoque */
   .secoes{display:flex;gap:4px;margin-bottom:14px;border-bottom:1px solid var(--line)}
@@ -99,6 +100,30 @@
 
   .painel-body.mais{padding-top:0;text-align:center}
   .painel-body.mais button{min-width:170px}
+
+  /* conferência de caixa: dois blocos lado a lado */
+  .conferencia{display:grid;grid-template-columns:1fr 1fr;gap:18px;align-items:start}
+  .bloco-t{font-size:11px;letter-spacing:.14em;text-transform:uppercase;color:var(--muted);
+           font-weight:600;margin-bottom:8px}
+  .conferencia table{width:100%;border-collapse:collapse;font-size:13.5px}
+  .conferencia th{background:var(--bg);color:var(--navy);font-size:10.5px;letter-spacing:.1em;
+                  text-transform:uppercase;padding:7px 10px;text-align:left;border-bottom:1px solid var(--line)}
+  .conferencia th.r,.conferencia td.r{text-align:right}
+  .conferencia td{padding:7px 10px;border-bottom:1px solid var(--line2);color:var(--navy);white-space:nowrap}
+  .conferencia td.r{font-family:var(--mono);font-size:12.5px}
+  .conferencia tr.tot td{border-top:1.5px solid var(--navy);border-bottom:none;
+                         font-weight:700;background:var(--bg)}
+  .cx-dif{margin-top:10px;padding:9px 12px;border-radius:7px;font-size:13px;font-weight:600;
+          background:var(--blue-soft);color:var(--navy)}
+  .cx-dif.falta{background:#fdecea;color:#a3271b}
+  .cx-dif.sobra{background:#fdf3e7;color:#8a5a1b}
+  .cx-nota{font-size:12px;color:var(--muted);margin-top:14px;font-style:italic}
+  tr.cx-linha{cursor:pointer}
+  tr.cx-linha:hover td{background:var(--blue-soft)}
+  tr.cx-linha.on td{background:var(--blue-soft);font-weight:600}
+  .tag{display:inline-block;font-size:10px;font-weight:700;letter-spacing:.1em;text-transform:uppercase;
+       padding:2px 8px;border-radius:20px;background:var(--bg);color:var(--muted);border:1px solid var(--line)}
+  .tag.aberto{background:var(--blue-soft);color:var(--blue);border-color:rgba(51,125,177,.35)}
 
   .status{display:flex;align-items:center;gap:8px;font-size:12px;color:var(--muted);margin:0 0 16px 2px;min-height:18px}
   .status .dot{width:7px;height:7px;border-radius:50%;background:var(--muted2);flex:none}
@@ -193,6 +218,7 @@
     .table-scroll{padding:0 12px 6px 16px}
     .bar-label{width:92px;font-size:12px}
     .bar-val{width:96px;font-size:11px}
+    .conferencia{grid-template-columns:1fr;gap:20px}
     .botband-in{min-height:0;padding:14px var(--padx);flex-wrap:wrap;justify-content:center}
     .botband-in .spacer{display:none}
     .bb-info{width:100%;text-align:center;margin-top:10px;padding-top:10px;border-top:1px solid var(--line2)}
@@ -345,6 +371,7 @@
     <div class="secoes" id="secoes">
       <button class="on" data-aba="vendas">Vendas</button>
       <button data-aba="estoque">Estoque</button>
+      <button data-aba="caixa">Caixa</button>
     </div>
 
     <div id="abaVendas">
@@ -456,6 +483,76 @@
 
       <div class="actions"><span class="relogio" id="footerTsEstoque">—</span></div>
     </div><!-- /abaEstoque -->
+
+    <div id="abaCaixa" hidden>
+      <div class="card filtros">
+        <div class="abas" id="chipsCaixa">
+          <button data-periodo="hoje">Hoje</button>
+          <button data-periodo="ontem">Ontem</button>
+          <button data-periodo="7dias">7 dias</button>
+          <button data-periodo="mes">Este mês</button>
+          <button data-periodo="mesAnterior">Mês anterior</button>
+        </div>
+        <div class="filtro">
+          <div class="campo" id="filtroEmpresaCx" hidden>
+            <label class="lbl" for="selEmpresaCx">Loja</label>
+            <select id="selEmpresaCx"></select>
+          </div>
+          <div class="campo">
+            <label class="lbl" for="dtInicialCx">De</label>
+            <input type="date" id="dtInicialCx">
+          </div>
+          <div class="campo">
+            <label class="lbl" for="dtFinalCx">Até</label>
+            <input type="date" id="dtFinalCx">
+          </div>
+          <div class="campo operador">
+            <label class="lbl" for="selOperadorCx">Operador</label>
+            <select id="selOperadorCx"><option value="">Todos</option></select>
+          </div>
+          <span class="spacer"></span>
+          <div class="acoes">
+            <button id="btnPdfCaixa">Exportar PDF</button>
+            <button class="primary" id="btnAtualizarCaixa">↻ Atualizar</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="status loading" id="statusCaixa"><span class="dot"></span><span id="statusMsgCaixa">Carregando caixas...</span></div>
+
+      <div class="card painel">
+        <div class="painel-head">
+          <div class="t">Caixas do período</div>
+          <div class="lbl" id="cxPeriodo">—</div>
+        </div>
+        <div id="cxLista"><div class="empty">Carregando...</div></div>
+      </div>
+
+      <div id="cxDetalhe" hidden>
+        <div class="card painel">
+          <div class="painel-head">
+            <div class="t" id="cxTituloSessao">Fechamento</div>
+            <div class="lbl" id="cxSubSessao">—</div>
+          </div>
+          <div class="painel-body">
+            <div class="conferencia">
+              <div class="bloco">
+                <div class="bloco-t">Valores informados</div>
+                <div id="cxInformado"></div>
+              </div>
+              <div class="bloco">
+                <div class="bloco-t">Valores agrupados por espécie</div>
+                <div id="cxCalculado"></div>
+              </div>
+            </div>
+            <div class="cx-nota">Os valores informados são os digitados pelo operador na abertura e na
+            contagem do fechamento. Os agrupados por espécie são os que o sistema apurou.</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="actions"><span class="relogio" id="footerTsCaixa">—</span></div>
+    </div><!-- /abaCaixa -->
   </div>
 
   <footer class="botband">
@@ -536,7 +633,7 @@
       <b>PROGRESSO SOLUÇÕES EMPRESARIAIS LTDA</b>
       <span>CNPJ 37.370.609/0001-62 · (89) 9467-5973</span>
     </div>
-    <div class="dir">RELATÓRIO DE VENDAS</div>
+    <div class="dir" id="relRodapeDir">RELATÓRIO DE VENDAS</div>
   </div>
 </div>
 
@@ -602,7 +699,7 @@ function tempoDesde(ts) {
 }
 
 // ── Períodos rápidos ───────────────────────────────────────────
-function aplicarPeriodo(nome) {
+function intervaloPeriodo(nome) {
   const hoje = new Date();
   let ini = new Date(hoje), fim = new Date(hoje);
   if (nome === 'ontem')       { ini.setDate(hoje.getDate()-1); fim = new Date(ini); }
@@ -610,12 +707,23 @@ function aplicarPeriodo(nome) {
   if (nome === 'mes')         { ini = new Date(hoje.getFullYear(), hoje.getMonth(), 1); }
   if (nome === 'mesAnterior') { ini = new Date(hoje.getFullYear(), hoje.getMonth()-1, 1);
                                 fim = new Date(hoje.getFullYear(), hoje.getMonth(), 0); }
-  $('dtInicial').value = iso(ini);
-  $('dtFinal').value   = iso(fim);
+  return [iso(ini), iso(fim)];
+}
+function aplicarPeriodo(nome) {
+  const [ini, fim] = intervaloPeriodo(nome);
+  $('dtInicial').value = ini;
+  $('dtFinal').value   = fim;
   marcarChip(nome);
 }
-function marcarChip(nome) {
-  document.querySelectorAll('#chips button').forEach(c => c.classList.toggle('on', c.dataset.periodo === nome));
+function aplicarPeriodoCaixa(nome) {
+  const [ini, fim] = intervaloPeriodo(nome);
+  $('dtInicialCx').value = ini;
+  $('dtFinalCx').value   = fim;
+  marcarChip(nome, '#chipsCaixa');
+}
+function marcarChip(nome, seletor) {
+  document.querySelectorAll((seletor || '#chips') + ' button')
+    .forEach(c => c.classList.toggle('on', c.dataset.periodo === nome));
 }
 
 // ── Login ──────────────────────────────────────────────────────
@@ -648,13 +756,20 @@ sb.auth.onAuthStateChange(ev => { if (ev === 'SIGNED_OUT') mostrarLogin(); });
 
 // ── Dashboard ──────────────────────────────────────────────────
 async function buscarEmpresas() {
-  // ultima_sync_estoque só existe depois do 4_estoque.sql; sem ela o resto continua funcionando
-  const { data, error } = await sb.from('empresas')
-    .select('id, nome, ultima_sync, ultima_sync_estoque').order('nome');
-  if (!error) return data;
-  const antigo = await sb.from('empresas').select('id, nome, ultima_sync').order('nome');
-  if (antigo.error) throw error;
-  return antigo.data;
+  // as colunas ultima_sync_estoque e ultima_sync_caixa só existem depois dos scripts
+  // 4_estoque.sql e 5_caixa.sql; sem elas o resto do dashboard continua funcionando
+  const tentativas = [
+    'id, nome, ultima_sync, ultima_sync_estoque, ultima_sync_caixa',
+    'id, nome, ultima_sync, ultima_sync_estoque',
+    'id, nome, ultima_sync',
+  ];
+  let ultimoErro = null;
+  for (const colunas of tentativas) {
+    const { data, error } = await sb.from('empresas').select(colunas).order('nome');
+    if (!error) return data;
+    ultimoErro = error;
+  }
+  throw ultimoErro;
 }
 
 async function abrirApp() {
@@ -679,19 +794,18 @@ async function abrirApp() {
   }
 
   const opcoes = empresas.map(e => `<option value="${e.id}">${esc(e.nome)}</option>`).join('');
-  $('selEmpresa').innerHTML = opcoes;
-  $('selEmpresaEst').innerHTML = opcoes;
+  ['selEmpresa','selEmpresaEst','selEmpresaCx'].forEach(id => { $(id).innerHTML = opcoes; });
   const salva = recuperar('empresa');
   if (empresas.some(e => e.id === salva)) {
-    $('selEmpresa').value = salva;
-    $('selEmpresaEst').value = salva;
+    ['selEmpresa','selEmpresaEst','selEmpresaCx'].forEach(id => { $(id).value = salva; });
   }
-  $('filtroEmpresa').hidden = empresas.length < 2;
-  $('filtroEmpresaEst').hidden = empresas.length < 2;
+  ['filtroEmpresa','filtroEmpresaEst','filtroEmpresaCx']
+    .forEach(id => { $(id).hidden = empresas.length < 2; });
 
   if (!$('dtInicial').value) aplicarPeriodo('mes');
   carregar();
-  if (recuperar('aba') === 'estoque') trocarAba('estoque');
+  const aba = recuperar('aba');
+  if (aba === 'estoque' || aba === 'caixa') trocarAba(aba);
 }
 
 function empresaAtual() {
@@ -957,9 +1071,202 @@ function trocarAba(nome) {
   document.querySelectorAll('#secoes button').forEach(b => b.classList.toggle('on', b.dataset.aba === nome));
   $('abaVendas').hidden  = nome !== 'vendas';
   $('abaEstoque').hidden = nome !== 'estoque';
-  $('tituloAba').textContent = nome === 'vendas' ? 'Vendas por Vendedor' : 'Estoque de Produtos';
+  $('abaCaixa').hidden   = nome !== 'caixa';
+  $('tituloAba').textContent = { vendas: 'Vendas por Vendedor', estoque: 'Estoque de Produtos',
+                                 caixa: 'Fechamento de Caixa' }[nome];
   lembrar('aba', nome);
   if (nome === 'estoque' && !estLinhas.length) carregarEstoque(false);
+  if (nome === 'caixa' && !cxSessoes.length) {
+    if (!$('dtInicialCx').value) aplicarPeriodoCaixa('mes');
+    carregarCaixa();
+  }
+}
+
+// ── Aba de caixa ───────────────────────────────────────────────
+let cxSessoes = [], cxSel = null, cxEspecies = [], cxSeq = 0;
+
+function setStatusCaixa(tipo, msg) {
+  $('statusCaixa').className = 'status ' + tipo;
+  $('statusMsgCaixa').textContent = msg;
+}
+
+function empresaCaixa() {
+  return empresas.find(e => e.id === $('selEmpresaCx').value) || empresas[0];
+}
+
+function hhmm(h) { return h ? String(h).slice(0, 5) : '—'; }
+
+async function carregarCaixa() {
+  if (!empresas.length) return;
+  const dtI = $('dtInicialCx').value, dtF = $('dtFinalCx').value;
+  if (!dtI || !dtF) { setStatusCaixa('err','Selecione o período.'); return; }
+  if (dtI > dtF)    { setStatusCaixa('err','A data inicial é maior que a final.'); return; }
+
+  const empresa = empresaCaixa();
+  const minha = ++cxSeq;
+  $('btnAtualizarCaixa').disabled = true;
+  setStatusCaixa('loading','Buscando caixas...');
+  $('cxPeriodo').textContent = `${fmtDate(dtI)} a ${fmtDate(dtF)}`;
+
+  try {
+    const operador = $('selOperadorCx').value;
+    const [lista, ops] = await Promise.all([
+      sb.rpc('caixas_do_periodo', { p_inicio: dtI, p_fim: dtF, p_empresa: empresa.id,
+                                    p_operador: operador ? Number(operador) : null }),
+      sb.rpc('operadores_de_caixa', { p_inicio: dtI, p_fim: dtF, p_empresa: empresa.id }),
+    ]);
+    if (minha !== cxSeq) return;
+    if (lista.error) throw lista.error;
+    if (ops.error)   throw ops.error;
+
+    preencherOperadores(ops.data, operador);
+    cxSessoes = lista.data;
+    renderListaCaixa();
+    $('footerTsCaixa').textContent = 'Atualizado em ' + new Date().toLocaleString('pt-BR');
+
+    const quando = tempoDesde(empresa.ultima_sync_caixa);
+    if (!cxSessoes.length) {
+      setStatusCaixa('ok', operador
+        ? 'Nenhum caixa deste operador no período.'
+        : 'Nenhum caixa aberto no período.');
+      $('cxDetalhe').hidden = true;
+      cxSel = null;
+    } else {
+      setStatusCaixa('ok', `${cxSessoes.length} caixa(s)` + (quando ? ` · enviado ${quando}` : ' · ainda não enviado'));
+      const anterior = cxSessoes.find(s => s.sessao === cxSel);
+      selecionarCaixa((anterior || cxSessoes[0]).sessao);
+    }
+  } catch (e) {
+    if (minha !== cxSeq) return;
+    if (e.code === 'PGRST301' || /JWT/i.test(e.message || '')) { await sb.auth.signOut(); return; }
+    if (e.code === 'PGRST202' || /caixas_do_periodo/i.test(e.message || '')) {
+      setStatusCaixa('err', 'Rode o 5_caixa.sql no Supabase para liberar esta aba.');
+    } else {
+      setStatusCaixa('err', 'Erro ao buscar os caixas: ' + (e.message || 'sem conexão'));
+    }
+    $('cxLista').innerHTML = '<div class="empty">Não foi possível carregar.</div>';
+    $('cxDetalhe').hidden = true;
+  } finally {
+    if (minha === cxSeq) $('btnAtualizarCaixa').disabled = false;
+  }
+}
+
+function preencherOperadores(lista, selecionado) {
+  // mantém o operador escolhido na lista mesmo que ele não tenha caixa no período novo
+  const itens = lista.filter(o => o.operador_codigo !== null);
+  if (selecionado && !itens.some(o => String(o.operador_codigo) === String(selecionado))) {
+    itens.push({ operador_codigo: Number(selecionado),
+                 operador: $('selOperadorCx').selectedOptions[0]?.dataset.nome || 'operador', caixas: 0 });
+  }
+  $('selOperadorCx').innerHTML = '<option value="">Todos</option>' + itens.map(o =>
+    `<option value="${o.operador_codigo}" data-nome="${esc(o.operador || '')}">` +
+    `${o.operador_codigo} — ${esc(o.operador || 'sem nome')}</option>`).join('');
+  $('selOperadorCx').value = selecionado || '';
+}
+
+function renderListaCaixa() {
+  if (!cxSessoes.length) {
+    $('cxLista').innerHTML = '<div class="empty">Nenhum caixa no período.</div>';
+    return;
+  }
+  let html = `<div class="table-scroll"><table><thead><tr>
+    <th class="r">Caixa</th><th>Operador</th><th>Abertura</th><th>Fechamento</th>
+    <th class="r">Entradas</th><th class="r">Saídas</th><th class="r">Diferença</th><th></th>
+  </tr></thead><tbody>`;
+  cxSessoes.forEach(s => {
+    const dif = Number(s.diferenca || 0);
+    const rotulo = !s.fechado ? '—' : Math.abs(dif) < 0.005 ? 'confere' : fmt(Math.abs(dif));
+    html += `<tr class="cx-linha${s.sessao === cxSel ? ' on' : ''}" data-sessao="${s.sessao}">
+      <td class="r">${s.sessao}</td>
+      <td>${s.operador_codigo != null ? s.operador_codigo + ' — ' : ''}${esc(s.operador || '—')}</td>
+      <td>${fmtDate(s.abertura_data)} ${hhmm(s.abertura_hora)}</td>
+      <td>${s.fechamento_data ? fmtDate(s.fechamento_data) + ' ' + hhmm(s.fechamento_hora) : '—'}</td>
+      <td class="r">${fmt(s.entradas)}</td>
+      <td class="r">${fmt(s.saidas)}</td>
+      <td class="r">${rotulo}</td>
+      <td><span class="tag${s.fechado ? '' : ' aberto'}">${s.fechado ? 'fechado' : 'aberto'}</span></td>
+    </tr>`;
+  });
+  html += '</tbody></table></div>';
+  $('cxLista').innerHTML = html;
+}
+
+async function selecionarCaixa(sessao) {
+  cxSel = sessao;
+  renderListaCaixa();
+  const s = cxSessoes.find(x => x.sessao === sessao);
+  if (!s) { $('cxDetalhe').hidden = true; return; }
+
+  const empresa = empresaCaixa();
+  const { data, error } = await sb.from('caixa_sessao_especies')
+    .select('especie, informado_abertura, informado_fechamento, calculado')
+    .eq('empresa_id', empresa.id).eq('sessao', sessao).order('especie');
+  if (error) { setStatusCaixa('err', 'Erro ao abrir o caixa: ' + error.message); return; }
+
+  cxEspecies = data;
+  renderConferencia(s, data);
+  $('cxDetalhe').hidden = false;
+}
+
+function nomeOperador(s) {
+  const nome = s.operador || 'sem operador';
+  return s.operador_codigo != null ? `operador ${s.operador_codigo} — ${nome}` : nome;
+}
+
+function renderConferencia(s, linhas) {
+  $('cxTituloSessao').textContent = `Caixa nº ${s.sessao} · ${nomeOperador(s)}`;
+  $('cxSubSessao').textContent =
+    `Aberto em ${fmtDate(s.abertura_data)} ${hhmm(s.abertura_hora)}` +
+    (s.fechamento_data ? ` · fechado em ${fmtDate(s.fechamento_data)} ${hhmm(s.fechamento_hora)}` : ' · ainda aberto');
+
+  const comInformado = linhas.filter(l => Number(l.informado_abertura) || Number(l.informado_fechamento));
+  const comCalculo   = linhas.filter(l => Number(l.calculado));
+
+  let infHtml = `<table><thead><tr><th>Descrição</th>
+    <th class="r">Abertura</th><th class="r">Fechamento</th></tr></thead><tbody>`;
+  if (!comInformado.length) {
+    infHtml += `<tr><td colspan="3" style="color:var(--muted)">O operador não informou valores neste caixa.</td></tr>`;
+  } else {
+    comInformado.forEach(l => {
+      infHtml += `<tr><td>${esc(l.especie)}</td>
+        <td class="r">${num(l.informado_abertura)}</td>
+        <td class="r">${num(l.informado_fechamento)}</td></tr>`;
+    });
+  }
+  const totalAb = soma(linhas, 'informado_abertura');
+  const totalFe = soma(linhas, 'informado_fechamento');
+  const totalCa = soma(linhas, 'calculado');
+  infHtml += `<tr class="tot"><td>Total</td>
+    <td class="r">${num(totalAb)}</td><td class="r">${num(totalFe)}</td></tr></tbody></table>`;
+
+  const dif = totalCa - totalFe;
+  let classe = '', texto;
+  if (!s.fechado) {
+    texto = 'Caixa ainda aberto — sem contagem de fechamento.';
+  } else if (!comInformado.length) {
+    texto = 'Sem valores informados: não é possível apurar falta ou sobra.';
+  } else if (Math.abs(dif) < 0.005) {
+    texto = 'Caixa fechado sem diferença.';
+  } else if (dif > 0) {
+    classe = ' falta';
+    texto = `Caixa fechado com falta de ${fmt(dif)}`;
+  } else {
+    classe = ' sobra';
+    texto = `Caixa fechado com sobra de ${fmt(-dif)}`;
+  }
+  infHtml += `<div class="cx-dif${classe}">${esc(texto)}</div>`;
+  $('cxInformado').innerHTML = infHtml;
+
+  let calcHtml = `<table><thead><tr><th>Espécie</th><th class="r">Valor</th></tr></thead><tbody>`;
+  if (!comCalculo.length) {
+    calcHtml += `<tr><td colspan="2" style="color:var(--muted)">Sem movimento neste caixa.</td></tr>`;
+  } else {
+    comCalculo.forEach(l => {
+      calcHtml += `<tr><td>${esc(l.especie)}</td><td class="r">${num(l.calculado)}</td></tr>`;
+    });
+  }
+  calcHtml += `<tr class="tot"><td>Total</td><td class="r">${num(totalCa)}</td></tr></tbody></table>`;
+  $('cxCalculado').innerHTML = calcHtml;
 }
 
 // ── Relatório em PDF ───────────────────────────────────────────
@@ -1081,21 +1388,114 @@ function relAnalise(vendedores, meses) {
   return itens.map(i => `<li>${i}</li>`).join('');
 }
 
+const REL_TEXTOS = {
+  vendas: {
+    eyebrow: 'RELATÓRIO GERENCIAL · DESEMPENHO COMERCIAL',
+    titulo: 'Vendas por Vendedor',
+    sub: 'Consolidação dos dados emitidos pelo Sistema Control (ARPA), com os totais do período e a distribuição por vendedor.',
+    rotuloB: 'PERÍODO', h1: 'Resumo do período', h2: 'Totais por competência',
+    rodape: 'RELATÓRIO DE VENDAS',
+  },
+  estoque: {
+    eyebrow: 'RELATÓRIO GERENCIAL · POSIÇÃO DE ESTOQUE',
+    titulo: 'Posição de Estoque',
+    sub: 'Saldo e preço de venda por produto, conforme o cadastro do Sistema Control (ARPA) na última sincronização.',
+    rotuloB: 'FILTRO', h1: 'Resumo do estoque', h2: 'Produtos em estoque',
+    rodape: 'RELATÓRIO DE ESTOQUE',
+  },
+  caixa: {
+    eyebrow: 'RELATÓRIO GERENCIAL · FECHAMENTO DE CAIXA',
+    titulo: 'Fechamento de Caixa',
+    sub: 'Conferência entre os valores informados pelo operador e os valores apurados pelo Sistema Control (ARPA).',
+    rotuloB: 'CAIXA', h1: 'Resumo do caixa', h2: 'Conferência por espécie',
+    rodape: 'FECHAMENTO DE CAIXA',
+  },
+};
+
 function prepararRelatorio(tipo) {
-  const vendas = tipo === 'vendas';
-  $('relEyebrow').textContent  = vendas
-    ? 'RELATÓRIO GERENCIAL · DESEMPENHO COMERCIAL'
-    : 'RELATÓRIO GERENCIAL · POSIÇÃO DE ESTOQUE';
-  $('relTitulo').textContent   = vendas ? 'Vendas por Vendedor' : 'Posição de Estoque';
-  $('relSubtitulo').textContent = vendas
-    ? 'Consolidação dos dados emitidos pelo Sistema Control (ARPA), com os totais do período e a distribuição por vendedor.'
-    : 'Saldo e preço de venda por produto, conforme o cadastro do Sistema Control (ARPA) na última sincronização.';
-  $('relRotuloA').textContent  = 'CLIENTE';
-  $('relRotuloB').textContent  = vendas ? 'PERÍODO' : 'FILTRO';
-  $('relH1').innerHTML         = `<i>01</i>${vendas ? 'Resumo do período' : 'Resumo do estoque'}`;
-  $('relH2').innerHTML         = `<i>02</i>${vendas ? 'Totais por competência' : 'Produtos em estoque'}`;
-  $('relBloco3').hidden = !vendas;
-  $('relBloco4').hidden = !vendas;
+  const t = REL_TEXTOS[tipo];
+  $('relEyebrow').textContent   = t.eyebrow;
+  $('relTitulo').textContent    = t.titulo;
+  $('relSubtitulo').textContent = t.sub;
+  $('relRotuloA').textContent   = 'CLIENTE';
+  $('relRotuloB').textContent   = t.rotuloB;
+  $('relH1').innerHTML          = `<i>01</i>${t.h1}`;
+  $('relH2').innerHTML          = `<i>02</i>${t.h2}`;
+  $('relRodapeDir').textContent = t.rodape;
+  $('relBloco3').hidden = tipo !== 'vendas';
+  $('relBloco4').hidden = tipo !== 'vendas';
+}
+
+async function exportarPdfCaixa() {
+  const s = cxSessoes.find(x => x.sessao === cxSel);
+  if (!s) { setStatusCaixa('err','Escolha um caixa na lista antes de exportar.'); return; }
+  const empresa = empresaCaixa();
+
+  $('btnPdfCaixa').disabled = true;
+  setStatusCaixa('loading','Montando o relatório...');
+  try {
+    const linhas = cxEspecies;
+    const totalAb = soma(linhas, 'informado_abertura');
+    const totalFe = soma(linhas, 'informado_fechamento');
+    const totalCa = soma(linhas, 'calculado');
+    const dif = totalCa - totalFe;
+    const agora = new Date();
+
+    prepararRelatorio('caixa');
+    $('relEmissao').textContent = 'EMITIDO EM ' + agora.toLocaleDateString('pt-BR');
+    $('relCliente').textContent = empresa.nome;
+    $('relPeriodo').textContent = `Nº ${s.sessao} · ${nomeOperador(s)}`;
+    $('relSync').textContent    = tempoDesde(empresa.ultima_sync_caixa) || 'sem envio';
+    $('relLocal').textContent   = `Floriano (PI), ${porExtenso(agora)}`;
+
+    const difTexto = !s.fechado ? 'caixa ainda aberto'
+      : Math.abs(dif) < 0.005 ? 'sem diferença'
+      : dif > 0 ? `falta de R$ ${num(dif)}` : `sobra de R$ ${num(-dif)}`;
+    $('relKpis').innerHTML = `
+      <div class="rel-kpi"><div class="k">ABERTURA</div><div class="v">R$ ${num(totalAb)}</div>
+        <div class="n">${fmtDate(s.abertura_data)} ${hhmm(s.abertura_hora)}</div></div>
+      <div class="rel-kpi"><div class="k">ENTRADAS</div><div class="v">R$ ${num(s.entradas)}</div>
+        <div class="n">lançamentos de entrada</div></div>
+      <div class="rel-kpi"><div class="k">SAÍDAS</div><div class="v">R$ ${num(s.saidas)}</div>
+        <div class="n">sangrias e pagamentos</div></div>
+      <div class="rel-kpi destaque"><div class="k">RESULTADO</div><div class="v">R$ ${num(totalCa)}</div>
+        <div class="n">apurado pelo sistema · ${esc(difTexto)}</div></div>`;
+
+    let html = `<table><thead><tr>
+      <th>Espécie</th>
+      <th class="r">Informado · abertura</th>
+      <th class="r">Informado · fechamento</th>
+      <th class="r">Apurado pelo sistema</th>
+      <th class="r">Diferença</th>
+    </tr></thead><tbody>`;
+    linhas.forEach(l => {
+      const d = Number(l.calculado) - Number(l.informado_fechamento);
+      html += `<tr>
+        <td>${esc(l.especie)}</td>
+        <td class="r">${num(l.informado_abertura)}</td>
+        <td class="r">${num(l.informado_fechamento)}</td>
+        <td class="r">${num(l.calculado)}</td>
+        <td class="r">${Math.abs(d) < 0.005 ? '—' : num(d)}</td>
+      </tr>`;
+    });
+    html += `<tr class="tot"><td>TOTAL</td>
+      <td class="r">${num(totalAb)}</td>
+      <td class="r">${num(totalFe)}</td>
+      <td class="r">${num(totalCa)}</td>
+      <td class="r">${Math.abs(dif) < 0.005 ? '—' : num(dif)}</td>
+    </tr></tbody></table>
+    <div class="rel-nota">Informado é o valor digitado pelo operador na abertura e na contagem do
+    fechamento; apurado é o que o sistema calculou a partir dos lançamentos. Diferença positiva indica
+    falta no caixa e negativa indica sobra.</div>`;
+    $('relMensal').innerHTML = html;
+
+    setStatusCaixa('ok','Relatório pronto — escolha "Salvar como PDF" na janela de impressão.');
+    setTimeout(() => window.print(), 150);
+  } catch (e) {
+    setStatusCaixa('err','Erro ao montar o relatório: ' + (e.message || 'sem conexão'));
+  } finally {
+    $('btnPdfCaixa').disabled = false;
+  }
 }
 
 async function exportarPdfEstoque() {
@@ -1275,16 +1675,34 @@ $('buscaEstoque').addEventListener('input', () => {
   estBuscaTimer = setTimeout(() => carregarEstoque(false), 400);
 });
 $('buscaEstoque').addEventListener('search', () => carregarEstoque(false));
-$('selEmpresaEst').addEventListener('change', () => {
-  lembrar('empresa', $('selEmpresaEst').value);
-  $('selEmpresa').value = $('selEmpresaEst').value;
-  carregarEstoque(false);
+function trocarLoja(id, recarregar) {
+  lembrar('empresa', id);
+  ['selEmpresa','selEmpresaEst','selEmpresaCx'].forEach(s => { $(s).value = id; });
+  if (recarregar !== 'estoque') estLinhas = [];
+  if (recarregar !== 'caixa')   { cxSessoes = []; cxSel = null; $('cxDetalhe').hidden = true; }
+  if (recarregar === 'vendas')  carregar();
+  if (recarregar === 'estoque') carregarEstoque(false);
+  if (recarregar === 'caixa')   carregarCaixa();
+}
+$('selEmpresa').addEventListener('change',    () => trocarLoja($('selEmpresa').value, 'vendas'));
+$('selEmpresaEst').addEventListener('change', () => trocarLoja($('selEmpresaEst').value, 'estoque'));
+$('selEmpresaCx').addEventListener('change',  () => trocarLoja($('selEmpresaCx').value, 'caixa'));
+
+$('btnAtualizarCaixa').addEventListener('click', carregarCaixa);
+$('selOperadorCx').addEventListener('change', () => { cxSel = null; carregarCaixa(); });
+$('btnPdfCaixa').addEventListener('click', exportarPdfCaixa);
+['dtInicialCx','dtFinalCx'].forEach(id => $(id).addEventListener('change', () => {
+  marcarChip(null, '#chipsCaixa'); carregarCaixa();
+}));
+$('chipsCaixa').addEventListener('click', ev => {
+  const chip = ev.target.closest('button');
+  if (!chip) return;
+  aplicarPeriodoCaixa(chip.dataset.periodo);
+  carregarCaixa();
 });
-$('selEmpresa').addEventListener('change', () => {
-  lembrar('empresa', $('selEmpresa').value);
-  $('selEmpresaEst').value = $('selEmpresa').value;
-  estLinhas = [];
-  carregar();
+$('cxLista').addEventListener('click', ev => {
+  const tr = ev.target.closest('tr.cx-linha');
+  if (tr) selecionarCaixa(Number(tr.dataset.sessao));
 });
 ['dtInicial','dtFinal'].forEach(id => $(id).addEventListener('change', () => { marcarChip(null); carregar(); }));
 $('chips').addEventListener('click', ev => {
@@ -1297,8 +1715,9 @@ $('chips').addEventListener('click', ev => {
 // Mantém atualizado com a tela aberta e ao voltar para o app no celular
 function atualizarAbaAtiva() {
   if ($('app').hidden) return;
-  if ($('abaEstoque').hidden) carregar();
-  else carregarEstoque(false);
+  if (!$('abaEstoque').hidden) carregarEstoque(false);
+  else if (!$('abaCaixa').hidden) carregarCaixa();
+  else carregar();
 }
 setInterval(() => {
   if (document.visibilityState === 'visible') atualizarAbaAtiva();
